@@ -10,8 +10,6 @@ on:
   pull_request:
     paths: ["Formula/**", "Casks/**", "tap_migrations.json", ".github/workflows/tap-test.yml"]
   workflow_dispatch:
-  push: # Temporary: a dispatch needs the file on main first.
-    branches: [feature/tap-test]
 
 permissions:
   contents: read

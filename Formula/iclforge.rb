@@ -27,15 +27,20 @@ class Iclforge < Formula
   head "https://github.com/iainchesworthlabs/iclforge.git", branch: "main"
 
   depends_on "cmake" => :build
-  # The reader of decimal text behind iclforge::base::parse_double (libs/base). Header-only. This and
-  # the other two libraries must be here: without them CMake downloads them at configure time, and
-  # Homebrew refuses a download through FetchContent.
-  depends_on "fast_float" => :build
   # The project file's reader (apps/shared/project) and the scene file's (libs/objects). Header-only,
-  # 3.12.0 or newer.
+  # 3.12.0 or newer. This and {fmt} must be here: without them CMake downloads them at configure
+  # time, and Homebrew refuses a download through FetchContent.
   depends_on "nlohmann-json" => :build
   # Not a build-only dependency: forge links Homebrew's shared {fmt}. 11.1.0 or newer.
   depends_on "fmt"
+
+  # The reader of decimal text behind iclforge::base::parse_double (libs/base). Header-only. Not
+  # Homebrew's fast_float: that is version 9, and its CMake package answers only a request for the
+  # same major version, where cmake/FastFloat.cmake asks for 8. This is the version that file names.
+  resource "fast_float" do
+    url "https://github.com/fastfloat/fast_float/archive/refs/tags/v8.2.10.tar.gz"
+    sha256 "76f958dd97b1cf4d8862d1f0986a47d4bdfa8845252bae15ef0f40de3b95961f"
+  end
 
   def install
     # DERIVED_VERSION_OVERRIDE: cmake/GitVersionDerivation.cmake derives the
@@ -44,6 +49,7 @@ class Iclforge < Formula
     # `version` here is Homebrew's own parse of the url= tag, so re-adding
     # the "v" prefix recovers the real tag - same technique
     # packaging/vcpkg-port/iclforge/portfile.cmake uses for the same reason.
+    (buildpath/"fast_float").install resource("fast_float")
     system "cmake", "-S", ".", "-B", "build",
                      "-DICLFORGE_BUILD_CLI=ON",
                      "-DICLFORGE_BUILD_GUI=OFF",
@@ -52,6 +58,7 @@ class Iclforge < Formula
                      "-DICLFORGE_BUILD_FUZZERS=OFF",
                      "-DICLFORGE_FETCH_CATCH2=OFF",
                      "-DDERIVED_VERSION_OVERRIDE=v#{version}",
+                     "-DFETCHCONTENT_SOURCE_DIR_FAST_FLOAT=#{buildpath}/fast_float",
                      *std_cmake_args
     system "cmake", "--build", "build"
     system "cmake", "--install", "build"

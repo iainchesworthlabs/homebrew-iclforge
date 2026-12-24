@@ -27,13 +27,15 @@ class Iclforge < Formula
   head "https://github.com/iainchesworthlabs/iclforge.git", branch: "main"
 
   depends_on "cmake" => :build
-  # The project file's reader (apps/shared/project) and the scene file's (libs/objects). Header-only,
-  # 3.12.0 or newer; without it cmake/NlohmannJson.cmake fetches it from GitHub at configure time,
-  # as cmake/Fmt.cmake does {fmt}.
-  depends_on "nlohmann-json" => :build
-  # The reader of decimal text behind iclforge::base::parse_double (libs/base). Header-only; without
-  # it cmake/FastFloat.cmake fetches it from GitHub at configure time, as cmake/Fmt.cmake does {fmt}.
+  # The reader of decimal text behind iclforge::base::parse_double (libs/base). Header-only. This and
+  # the other two libraries must be here: without them CMake downloads them at configure time, and
+  # Homebrew refuses a download through FetchContent.
   depends_on "fast_float" => :build
+  # The project file's reader (apps/shared/project) and the scene file's (libs/objects). Header-only,
+  # 3.12.0 or newer.
+  depends_on "nlohmann-json" => :build
+  # Not a build-only dependency: forge links Homebrew's shared {fmt}. 11.1.0 or newer.
+  depends_on "fmt"
 
   def install
     # DERIVED_VERSION_OVERRIDE: cmake/GitVersionDerivation.cmake derives the

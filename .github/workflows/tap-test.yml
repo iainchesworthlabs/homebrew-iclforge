@@ -99,6 +99,32 @@ jobs:
             exit 1
           fi
 
+      # Temporary: repairs what the release job lost in this image (the execute permission and the
+      # links inside each framework), signs the app again and starts it.
+      - name: Diagnosis - repair, sign and start
+        if: ${{ !cancelled() && steps.cask.outcome == 'success' }}
+        run: |
+          app=/Applications/forge-gui.app
+          for fw in "$app"/Contents/Frameworks/*.framework; do
+            [ -d "$fw/Versions/A" ] || continue
+            rm -rf "$fw/Versions/Current"
+            ln -s A "$fw/Versions/Current"
+            for entry in "$fw"/*; do
+              name="$(basename "$entry")"
+              [ "$name" = Versions ] && continue
+              rm -rf "$entry"
+              ln -s "Versions/Current/$name" "$entry"
+            done
+          done
+          chmod +x "$app/Contents/MacOS/forge-gui"
+          xattr -cr "$app"
+          codesign --force --deep --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          curl -fsSL -o in.wav https://raw.githubusercontent.com/iainchesworthlabs/iclforge/v0.11.0-beta.1/libs/base/fuzz/seeds/fuzz_wav_read/roundtrip-stereo.wav
+          export QSG_RENDER_LOOP=basic
+          perl -e 'alarm shift; exec @ARGV' 120 "$app/Contents/MacOS/forge-gui" --smoke in.wav out.ac3 out.png
+          ls -l out.ac3 out.png
+
       # Not --online: that refuses a cask of a GitHub pre-release, and every release so far is one. The
       # install above has already checked the download.
       - name: Cask - audit

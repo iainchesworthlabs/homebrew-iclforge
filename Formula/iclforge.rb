@@ -17,7 +17,7 @@
 class Iclforge < Formula
   desc "Clean-room AC-3/E-AC-3/AC-4 encoder, decoder and Atmos object-layer CLI"
   homepage "https://github.com/iainchesworthlabs/iclforge"
-  url "https://github.com/iainchesworthlabs/ac3forge/archive/refs/tags/v0.11.0-beta.1.tar.gz"
+  url "https://github.com/iainchesworthlabs/iclforge/archive/refs/tags/v0.11.0-beta.1.tar.gz"
   # Computed directly (sha256sum) from the same release tarball the vcpkg
   # port's portfile.cmake pins by SHA512 - see that file's comment. If
   # `brew install` reports a mismatch, trust brew's reported hash over this
@@ -43,16 +43,22 @@ class Iclforge < Formula
   end
 
   def install
+    (buildpath/"fast_float").install resource("fast_float")
+
+    # A warning of a compiler that is newer than the release must not stop the build.
+    inreplace "cmake/CompilerWarnings.cmake", /^\s+-Werror$/, ""
+
     # DERIVED_VERSION_OVERRIDE: cmake/GitVersionDerivation.cmake derives the
     # project version via `git describe`, which finds nothing in a release
     # tarball (no .git directory) and silently falls back to "0.0.0-dev".
     # `version` here is Homebrew's own parse of the url= tag, so re-adding
     # the "v" prefix recovers the real tag - same technique
     # packaging/vcpkg-port/iclforge/portfile.cmake uses for the same reason.
-    (buildpath/"fast_float").install resource("fast_float")
     system "cmake", "-S", ".", "-B", "build",
                      "-DICLFORGE_BUILD_CLI=ON",
                      "-DICLFORGE_BUILD_GUI=OFF",
+                     # A desktop application, whose libraries this formula does not have.
+                     "-DICLFORGE_BUILD_HEARTH=OFF",
                      "-DICLFORGE_BUILD_TESTS=OFF",
                      "-DICLFORGE_BUILD_EXAMPLES=OFF",
                      "-DICLFORGE_BUILD_FUZZERS=OFF",

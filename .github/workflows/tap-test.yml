@@ -99,9 +99,11 @@ jobs:
             exit 1
           fi
 
+      # Not --online: that refuses a cask of a GitHub pre-release, and every release so far is one. The
+      # install above has already checked the download.
       - name: Cask - audit
         if: ${{ !cancelled() }}
-        run: brew audit --cask --strict --online "$TAP/iclforge"
+        run: brew audit --cask --strict "$TAP/iclforge"
 
       - name: Old names lead to the new ones
         if: ${{ !cancelled() }}

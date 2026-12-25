@@ -1,0 +1,117 @@
+# Installs the formula and the cask from this checkout on a real macOS runner, which is the check a
+# version bump needs before it is merged. One job and one runner: the formula builds from source for
+# the runner's own architecture, and the cask's .dmg is universal.
+#
+# It does not prove that audio plays, that a person can get past Gatekeeper on first launch, or that
+# the x86_64 half of the .dmg runs.
+name: Tap Test
+
+on:
+  pull_request:
+    paths: ["Formula/**", "Casks/**", "tap_migrations.json", ".github/workflows/tap-test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tap-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: Formula and cask on macOS
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+      TAP: iainchesworthlabs/iclforge
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A copy, not `brew tap <path>`: a pull request is checked out with a detached HEAD, which
+      # `brew tap` cannot follow.
+      - name: Put the checkout in place as the tap
+        run: |
+          brew update --quiet
+          brew --version
+          sw_vers
+          uname -m
+          tap_dir="$(brew --repository)/Library/Taps/iainchesworthlabs/homebrew-iclforge"
+          mkdir -p "$(dirname "$tap_dir")"
+          cp -R "$GITHUB_WORKSPACE" "$tap_dir"
+          # Newer Homebrew versions load a third-party tap only once it is trusted.
+          if brew help trust >/dev/null 2>&1; then brew trust "$TAP"; fi
+          brew tap-info "$TAP"
+
+      # Each check below runs even if an earlier one failed, so that one run reports everything.
+      - name: Formula - install from source
+        id: formula
+        if: ${{ !cancelled() }}
+        run: brew install --formula --build-from-source --verbose "$TAP/iclforge"
+
+      - name: Formula - test
+        if: ${{ !cancelled() && steps.formula.outcome == 'success' }}
+        run: brew test --verbose "$TAP/iclforge"
+
+      - name: Formula - audit
+        if: ${{ !cancelled() }}
+        run: brew audit --formula --strict --online "$TAP/iclforge"
+
+      - name: Cask - install
+        id: cask
+        if: ${{ !cancelled() }}
+        run: brew install --cask --verbose "$TAP/iclforge"
+
+      - name: Cask - inspect the app
+        if: ${{ !cancelled() && steps.cask.outcome == 'success' }}
+        run: |
+          app=/Applications/forge-gui.app
+          plutil -p "$app/Contents/Info.plist"
+          lipo -archs "$app/Contents/MacOS/forge-gui"
+          lipo "$app/Contents/MacOS/forge-gui" -verify_arch arm64 x86_64
+          codesign --verify --deep --verbose=2 "$app" || echo "::warning::codesign does not accept the app's signature"
+          spctl --assess --type execute --verbose "$app" || echo "::notice::Gatekeeper rejects the app, as the cask's caveats say"
+
+      # The caveats' own command, then a start that has to last. It shows that the bundle is complete
+      # (Qt, plugins and QML are found), not that a person can use it.
+      - name: Cask - start the app
+        if: ${{ !cancelled() && steps.cask.outcome == 'success' }}
+        run: |
+          app=/Applications/forge-gui.app
+          xattr -dr com.apple.quarantine "$app"
+          "$app/Contents/MacOS/forge-gui" > "$RUNNER_TEMP/app.log" 2>&1 &
+          pid=$!
+          sleep 20
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "Still running after 20 seconds"
+            kill "$pid"
+            cat "$RUNNER_TEMP/app.log"
+          else
+            cat "$RUNNER_TEMP/app.log"
+            wait "$pid" || echo "Exit code $?"
+            exit 1
+          fi
+
+      # Not --online: that refuses a cask of a GitHub pre-release, and every release so far is one. The
+      # install above has already checked the download.
+      - name: Cask - audit
+        if: ${{ !cancelled() }}
+        run: brew audit --cask --strict "$TAP/iclforge"
+
+      - name: Old names lead to the new ones
+        if: ${{ !cancelled() }}
+        run: |
+          brew info --formula "$TAP/ac3forge"
+          brew info --cask "$TAP/ac3gui"
+
+      - name: Uninstall
+        if: ${{ !cancelled() }}
+        run: |
+          brew uninstall --cask "$TAP/iclforge"
+          brew uninstall --formula "$TAP/iclforge"
+          test ! -e /Applications/forge-gui.app

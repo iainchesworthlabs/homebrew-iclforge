@@ -33,14 +33,14 @@
 # alone. No `depends_on arch:` line any more for exactly that reason - the
 # same .dmg installs on both architectures.
 cask "iclforge" do
-  version "0.11.0-beta.1"
+  version "0.12.0-beta.1"
   # Pinned from the release's actual .dmg asset (GitHub's own reported digest
   # for iclforge-<MAJOR.MINOR.PATCH>-Darwin.dmg - the same CPACK_PACKAGE_CHECKSUM
   # SHA512 cmake/Packaging.cmake also computes and publishes alongside it,
   # just a different digest algorithm; Homebrew Casks pin sha256). If
   # `brew install` reports a mismatch, trust brew's reported hash over this
   # one and update it here.
-  sha256 "f6740803d441760d23cc993c08af2623bdb30f6b48e9993f1b714cbb7ec254fd"
+  sha256 "d9c9cb113a151938846ce6902559aa060423ad1527f6e9258c1fd6f02547c8bd"
 
   # CPack's dmg filename carries only MAJOR.MINOR.PATCH
   # (cmake/Packaging.cmake's CPACK_PACKAGE_FILE_NAME), dropping any
@@ -75,15 +75,12 @@ cask "iclforge" do
   app "forge-gui.app"
 
   caveats <<~EOS
-    forge-gui is not Apple-notarized or code-signed. release.yml
-    (.github/workflows/release.yml) signs release artifacts with GPG (a detached
-    .asc) and attests build provenance via Sigstore/OIDC - neither is Apple code
-    signing. macOS Gatekeeper will very likely refuse to open the app on first
-    launch ("cannot be opened because the developer cannot be verified") until you
-    right-click forge-gui.app in Finder and choose Open, or run:
+    Apple did not sign or notarize forge-gui. The release files have a GPG
+    signature and Sigstore provenance, but macOS does not use these. macOS
+    blocks the app when you open it for the first time. To open it, go to
+    System Settings > Privacy & Security and select "Open Anyway", or run:
       xattr -dr com.apple.quarantine "#{appdir}/forge-gui.app"
-    This Cask itself is unverified on real hardware, same as every other macOS
-    claim in this project - see docs/platforms/macos.md, which documents each one
-    as CI-only until someone with a Mac checks it by hand.
+    CI builds this app, but there is no recorded test of this cask on a Mac.
+    See docs/platforms/macos.md in the iclforge repository.
   EOS
 end

@@ -1,34 +1,38 @@
-# homebrew-ac3forge
+# homebrew-iclforge
 
-A [Homebrew](https://brew.sh) tap for [ac3forge](https://github.com/iainchesworthlabs/ac3forge) —
-a clean-room AC-3 (ATSC A/52) / E-AC-3 encoder and decoder with a spatial (Dolby Atmos-style)
-object layer, in C++23. Two independent packages: `ac3forge` (the `ac3cli` command-line front
-end, a Formula built from source) and `ac3gui` (the Qt6 GUI, a Cask installing the prebuilt
-`.app` from a release's `.dmg`) — install either, both, or neither.
+This is the [Homebrew](https://brew.sh) tap for [ICL Forge](https://github.com/iainchesworthlabs/iclforge), an encoder and decoder for AC-3, E-AC-3, AC-4 and TrueHD. It has two packages. You can install one of them, or the two.
+
+| Package | What it installs | How |
+|---|---|---|
+| Formula `iclforge` | `forge`, the command-line program | It builds the source of a release. |
+| Cask `iclforge` | `forge-gui.app`, the graphical program | It installs the `.dmg` of a release. |
+
+Hearth and Crucible are not in this tap. For them, see the [releases](https://github.com/iainchesworthlabs/iclforge/releases).
 
 ## Install
 
-```bash
-brew install iainchesworthlabs/ac3forge/ac3forge
-```
-
-Builds `ac3cli` from source.
+For the command-line program:
 
 ```bash
-brew install --cask iainchesworthlabs/ac3forge/ac3gui
+brew install iainchesworthlabs/iclforge/iclforge
 ```
 
-Installs the prebuilt `ac3gui.app` (Apple Silicon only, macOS Ventura or later). It is not
-Apple-notarized or code-signed — expect a Gatekeeper "developer cannot be verified" prompt on
-first launch; see the Cask's own `caveats` (`brew info --cask ac3gui`) for the one-line
-workaround.
+For the graphical program:
 
-## Updating
+```bash
+brew install --cask iainchesworthlabs/iclforge/iclforge
+```
 
-Both files here are generated from the main repository —
-[`packaging/homebrew/Formula/ac3forge.rb`](https://github.com/iainchesworthlabs/ac3forge/tree/main/packaging/homebrew/Formula)
-and
-[`packaging/homebrew/Casks/ac3gui.rb`](https://github.com/iainchesworthlabs/ac3forge/tree/main/packaging/homebrew/Casks) —
-which are kept in sync with each release; see that repository's
-[`docs/releasing.md`](https://github.com/iainchesworthlabs/ac3forge/blob/main/docs/releasing.md#homebrew-formula-and-cask)
-for the update flow. Changes belong there first, then get copied into this tap.
+The app is for Apple silicon and Intel, and needs macOS 14.4 or later.
+
+Apple did not sign or notarize the app, so macOS blocks it when you open it for the first time. To open it, go to System Settings > Privacy & Security and select **Open Anyway**. As an alternative, run the command that `brew info --cask iclforge` shows.
+
+## The old names
+
+Before `v0.11.0-beta.1`, the formula was `ac3forge` and the cask was `ac3gui`. The programs were `ac3cli` and `ac3gui.app`. `tap_migrations.json` tells Homebrew the new names.
+
+## How the files change
+
+Do not change the formula or the cask here. Change them in [`packaging/homebrew/`](https://github.com/iainchesworthlabs/iclforge/tree/main/packaging/homebrew) of the main repository.
+
+After each release, a workflow there writes the new version and hashes, and opens a pull request here. The Tap Test workflow installs the formula and the cask of the pull request on a macOS runner. Merge the pull request only when this test passes. The test does not check the sound, or that a person can open the app when macOS blocks it. For the steps, see [Releasing](https://github.com/iainchesworthlabs/iclforge/blob/main/docs/releasing.md#homebrew-formula-and-cask).
